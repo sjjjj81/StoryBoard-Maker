@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% set active_page = 'dashboard' %}
+{% set page_title = 'Dashboard' %}
+
+{% block content %}
+<div class="dashboard">
+    <!-- Hero Section -->
+    <section class="dashboard-hero">
+        <h1>Local Video Transcriber</h1>
+        <p class="dashboard-subtitle">Professional offline transcription and frame extraction for your local media files</p>
+    </section>
+
+    <!-- Feature Cards -->
+    <div class="dashboard-cards">
+        <!-- Transcription Card -->
+        <a href="/transcribe" class="feature-card">
+            <div class="feature-icon">
+                <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                </svg>
+            </div>
+            <div class="feature-content">
+                <h3>Transcription</h3>
+                <p>Convert audio and video to text with sentence-level timestamps using Whisper Medium (accuracy) or Tiny (speed). Export as TXT, SRT, DOCX, or JSON.</p>
+                <ul class="feature-list">
+                    <li>Medium (accuracy) / Tiny (speed) models</li>
+                    <li>Sentence-level timestamps</li>
+                    <li>TXT, SRT, DOCX, JSON exports</li>
+                    <li>100% offline - no cloud</li>
+                </ul>
+            </div>
+            <span class="feature-arrow">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M5 12h14"/>
+                    <path d="M12 5l7 7-7 7"/>
+                </svg>
+            </span>
+        </a>
+
+        <!-- Frame Extraction Card -->
+        <a href="/extract" class="feature-card">
+            <div class="feature-icon">
+                <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="2" y="2" width="20" height="20" rx="2.18"/>
+                    <path d="M7 12h10"/>
+                    <path d="M12 7v10"/>
+                </svg>
+            </div>
+            <div class="feature-content">
+                <h3>Frame Extractor</h3>
+                <p>Extract JPG frames from video files at regular intervals. Preserve original resolution with configurable intervals.</p>
+                <ul class="feature-list">
+                    <li>Configurable interval (default 5s)</li>
+                    <li>Original resolution preserved</li>
+                    <li>Timestamped JPG output</li>
+                    <li>Gallery view with timestamps</li>
+                </ul>
+            </div>
+            <span class="feature-arrow">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M5 12h14"/>
+                    <path d="M12 5l7 7-7 7"/>
+                </svg>
+            </span>
+        </a>
+    </div>
+
+    <!-- Recent Jobs Section -->
+    <section class="recent-jobs-section">
+        <div class="section-header">
+            <h2>Recent Jobs</h2>
+            <a href="/jobs" class="btn btn-ghost btn-sm">View All</a>
+        </div>
+        <div id="recent-jobs" class="jobs-table-container">
+            <div class="loading-placeholder">Loading recent jobs...</div>
+        </div>
+    </section>
+</div>
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    loadRecentJobs();
+});
+
+async function loadRecentJobs() {
+    const container = document.getElementById('recent-jobs');
+    try {
+        const response = await fetch('/api/jobs?limit=10');
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || 'Failed to load jobs');
+        }
+
+        const jobs = data.jobs || [];
+
+        if (!jobs || jobs.length === 0) {
+            document.getElementById('recent-jobs').innerHTML = `
+                <div class="empty-state">
+                    <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M9 5H7a2 2 0 0 0 0 4h12a2 2 0 0 0 0-4H7"/>
+                        <path d="M14 12H7a2 2 0 0 0 0 4h7"/>
+                        <path d="M9 19H7a2 2 0 0 1-2-2V7"/>
+                    </svg>
+                    <h3>No recent jobs</h3>
+                    <p>Start a transcription or frame extraction to see your jobs here.</p>
+                </div>
+            `;
+            return;
+        }
+
+        // Render jobs table
+        const rows = jobs.map(job => `
+            <tr>
+                <td><span class="badge badge-${job.status}">${job.status}</span></td>
+                <td>${job.job_type === 'transcribe' ? 'Transcription' : 'Frame Extraction'}</td>
+                <td>${job.input_filename || 'Unknown'}</td>
+                <td>${formatDate(job.created_at)}</td>
+                <td>
+                    ${job.status === 'completed' ? `
+                        <a href="/${job.job_type === 'transcribe' ? 'transcribe' : 'extract'}?job=${job.job_id}" class="btn btn-ghost btn-sm">View</a>
+                    ` : ''}
+                </td>
+            </tr>
+        `).join('');
+
+        document.getElementById('recent-jobs').innerHTML = `
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Type</th>
+                            <th>File</th>
+                            <th>Created</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+        `;
+    } catch (error) {
+        console.error('Failed to load recent jobs:', error);
+        document.getElementById('recent-jobs').innerHTML = '<p class="text-muted text-center">Failed to load recent jobs</p>';
+    }
+}
+
+function formatDate(timestamp) {
+    if (!timestamp) return '-';
+    const date = new Date(timestamp * 1000);
+    return date.toLocaleString();
+}
+</script>
+{% endblock %}
+{% endblock %}

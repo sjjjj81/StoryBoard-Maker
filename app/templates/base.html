@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title or 'Local Video Transcriber' }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" role="navigation" aria-label="Main navigation">
+            <div class="sidebar-header">
+                <h1 class="app-title">Local Video Transcriber</h1>
+                <span class="offline-badge" title="Running offline">● Offline</span>
+            </div>
+            <nav class="sidebar-nav" aria-label="Main menu">
+                <a href="/" class="nav-item {% if active_page == 'dashboard' %}active{% endif %}" data-page="dashboard">
+                    <svg class="nav-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1"/>
+                    </svg>
+                    <span>Dashboard</span>
+                </a>
+                <a href="/transcribe" class="nav-item {% if active_page == 'transcribe' %}active{% endif %}" data-page="transcribe">
+                    <svg class="nav-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                    </svg>
+                    <span>Transcription</span>
+                </a>
+                <a href="/extract" class="nav-item {% if active_page == 'extract' %}active{% endif %}" data-page="extract">
+                    <svg class="nav-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="2" width="20" height="20" rx="2.18"/>
+                        <path d="M7 12h10"/>
+                        <path d="M12 7v10"/>
+                    </svg>
+                    <span>Frame Extractor</span>
+                </a>
+                <a href="/jobs" class="nav-item {% if active_page == 'jobs' %}active{% endif %}" data-page="jobs">
+                    <svg class="nav-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 5H7a2 2 0 0 0 0 4h12a2 2 0 0 0 0-4H7"/>
+                        <path d="M14 12H7a2 2 0 0 0 0 4h7"/>
+                        <path d="M9 19H7a2 2 0 0 1-2-2V7"/>
+                    </svg>
+                    <span>Recent Jobs</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <span class="version">v0.1.0</span>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content" role="main">
+            <header class="content-header">
+                <h2 class="page-title">{{ page_title or 'Dashboard' }}</h2>
+            </header>
+            <div class="content-body">
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

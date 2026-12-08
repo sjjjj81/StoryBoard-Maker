@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% set active_page = 'transcribe' %}
+{% set page_title = 'Transcription' %}
+
+{% block content %}
+<div class="transcribe-page">
+    <div class="transcribe-layout">
+        <!-- Upload & Settings Panel -->
+        <aside class="transcribe-sidebar">
+            <div class="panel-card">
+                <div class="panel-header">
+                    <h2>Transcription Settings</h2>
+                </div>
+
+                <form id="transcribe-form" class="transcribe-form">
+                    <!-- File Upload -->
+                    <div class="form-group">
+                        <label class="label">Audio/Video File</label>
+                        <div id="transcribe-upload-zone" class="upload-zone">
+                            <div class="upload-zone-content">
+                                <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="17 8 12 16 7 8"/>
+                                    <line x1="12" y1="16" x2="12" y2="16"/>
+                                </svg>
+                                <p class="upload-zone-text">Drag & drop audio/video file here</p>
+                                <p class="upload-zone-hint">or click to browse</p>
+                            </div>
+                            <input type="file" id="transcribe-file-input" name="file" class="upload-zone-input" accept=".mp4,.mkv,.mov,.avi,.webm,.m4v,.mp3,.wav,.m4a,.aac,.flac,.ogg" hidden>
+                            <div id="transcribe-file-info" class="upload-file-info" style="display: none;">
+                                <span class="upload-file-name" id="transcribe-file-name"></span>
+                                <span class="upload-file-size" id="transcribe-file-size"></span>
+                                <button type="button" class="upload-remove" id="transcribe-remove-file" aria-label="Remove file">
+                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Model Selection -->
+                    <div class="form-group">
+                        <label class="label">Whisper Model</label>
+                        <select id="transcribe-model" class="input select" name="model">
+                            <option value="medium" selected>Medium (Accuracy Priority) - Recommended</option>
+                            <option value="tiny">Tiny (Faster, Less Accurate)</option>
+                        </select>
+                        <p class="form-hint">Medium prioritizes accuracy. Tiny is faster but less accurate.</p>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" id="transcribe-submit" class="btn btn-primary btn-lg w-full" disabled>
+                        <span class="btn-text">Start Transcription</span>
+                        <svg class="spinner" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+                            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-dashoffset="31.4"/>
+                        </svg>
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="transcribe-main">
+            <!-- Progress Section -->
+            <div id="transcribe-progress" class="progress-panel" style="display: none;">
+                <div class="progress-header">
+                    <h3>Transcription in Progress</h3>
+                    <div class="job-status">
+                        <span id="job-status-badge" class="badge badge-queued">Queued</span>
+                    </div>
+                </div>
+
+                <div class="progress-ring">
+                    <svg width="120" height="120" viewBox="0 0 120 120">
+                        <circle class="progress-ring-bg" cx="60" cy="60" r="45" fill="none" stroke="var(--color-border)" stroke-width="8"/>
+                        <circle class="progress-ring-fill" cx="60" cy="60" r="45" fill="none" stroke="var(--color-accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="282.7" stroke-dashoffset="282.7" style="transform: rotate(-90deg); transform-origin: 60px 60px;"/>
+                    </svg>
+                    <div class="progress-center">
+                        <div id="transcribe-progress-text" class="progress-percent">0%</div>
+                        <div id="transcribe-stage" class="progress-stage">Queued</div>
+                    </div>
+                </div>
+
+                <div class="progress-details">
+                    <div class="progress-detail">
+                        <span class="detail-label">Status</span>
+                        <span id="job-status-badge" class="badge badge-queued">Queued</span>
+                    </div>
+                    <div class="progress-detail">
+                        <span class="detail-label">Progress</span>
+                        <span id="transcribe-progress-text">0%</span>
+                    </div>
+                    <div class="progress-detail">
+                        <span class="detail-label">Stage</span>
+                        <span id="transcribe-stage">Queued</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Area -->
+            <div id="transcribe-results" class="results-panel" style="display: none;">
+                <div class="results-header">
+                    <h2>Transcription Results</h2>
+                    <div class="results-actions">
+                        <div class="export-buttons" id="transcribe-exports">
+                            <!-- Export buttons rendered by JS -->
+                        </div>
+                        <div class="delete-section">
+                            <button type="button" class="btn btn-danger" id="transcribe-delete-btn" onclick="deleteTranscribeOutputs()">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2h2"></path>
+                                </svg>
+                                <span>Delete Outputs</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="transcript-container" id="transcribe-results-list">
+                    <!-- Sentences rendered here -->
+                </div>
+            </div>
+
+            <!-- Error State -->
+            <div id="transcribe-error" class="error-panel" style="display: none;">
+                <div class="card" style="border-color: var(--color-error);">
+                    <div class="card-header">
+                        <h3 class="card-title" style="color: var(--color-error);">Transcription Failed</h3>
+                    </div>
+                    <div class="p-4">
+                        <p id="error-message" style="color: var(--color-error);"></p>
+                        <button class="btn btn-primary mt-3" onclick="window.location.reload()">Try Again</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Initial Upload State -->
+            <div id="transcribe-initial" class="initial-state">
+                <div class="initial-icon">
+                    <svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                    </svg>
+                </div>
+                <h2>Transcribe Audio or Video</h2>
+                <p class="text-muted">Upload a local audio or video file to generate a transcript with sentence-level timestamps.</p>
+                <ul class="feature-list">
+                    <li>Supports MP4, MKV, MOV, AVI, WebM, M4V, MP3, WAV, M4A, AAC, FLAC, OGG</li>
+                    <li>Whisper Medium (accuracy) or Tiny (speed) models</li>
+                    <li>Sentence-level timestamps with word-level precision</li>
+                    <li>Export as TXT, SRT, DOCX, or JSON</li>
+                </ul>
+                <p class="text-muted" style="margin-top: var(--space-4); font-size: var(--font-size-sm);">Maximum file size: 2 GB</p>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+function deleteTranscribeOutputs() {
+    if (!window.currentJobId) {
+        toast.error('No active job');
+        return;
+    }
+
+    if (!confirm('Are you sure you want to delete all transcription outputs for this job? This cannot be undone.')) {
+        return;
+    }
+
+    const deleteBtn = document.getElementById('transcribe-delete-btn');
+    const originalText = deleteBtn.innerHTML;
+    deleteBtn.disabled = true;
+    deleteBtn.innerHTML = '<span class="spinner"></span> Deleting...';
+
+    fetch(`/api/delete/transcribe/${window.currentJobId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (!response.ok) {
+            throw new Error(data.error || 'Failed to delete outputs');
+        }
+        toast.success('Transcription outputs deleted successfully');
+        document.getElementById('transcribe-results').style.display = 'none';
+        document.querySelector('.initial-state').style.display = 'block';
+        window.currentJobId = null;
+    })
+    .catch(error => {
+        toast.error(error.message || 'Failed to delete outputs');
+    })
+    .finally(() => {
+        deleteBtn.disabled = false;
+        deleteBtn.innerHTML = originalText;
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initTranscribePage();
+});
+
+function initTranscribePage() {
+    const zone = document.getElementById('transcribe-upload-zone');
+    const fileInput = document.getElementById('transcribe-file-input');
+    const submitBtn = document.getElementById('transcribe-submit');
+    const form = document.getElementById('transcribe-form');
+
+    // Click to open file dialog
+    zone.addEventListener('click', (e) => {
+        if (e.target === zone || e.target.closest('.upload-zone-content')) {
+            fileInput.click();
+        }
+    });
+
+    // Drag and drop
+    ['dragenter', 'dragover'].forEach(event => {
+        zone.addEventListener(event, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            zone.classList.add('drag-over');
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(event => {
+        zone.addEventListener(event, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            zone.classList.remove('drag-over');
+        });
+    });
+
+    zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.classList.remove('drag-over');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            handleFile(files[0]);
+        }
+    });
+
+    // File input change
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            handleFile(e.target.files[0]);
+        }
+    });
+
+    // Remove button
+    document.getElementById('transcribe-remove-file').addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        clearFile();
+    });
+
+    function handleFile(file) {
+        const allowedExtensions = ['.mp4', '.mkv', '.mov', '.avi', '.webm', '.m4v', '.mp3', '.wav', '.m4a', '.aac', '.flac', '.ogg'];
+        const ext = '.' + file.name.split('.').pop().toLowerCase();
+        if (!allowedExtensions.includes(ext)) {
+            toast.error(`Unsupported file type. Allowed: ${allowedExtensions.join(', ')}`);
+            return;
+        }
+
+        const maxSize = 2 * 1024 * 1024 * 1024;
+        if (file.size > maxSize) {
+            toast.error('File size exceeds 2 GB limit');
+            return;
+        }
+
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        fileInput.files = dt.files;
+
+        zone.classList.add('has-file');
+        document.getElementById('transcribe-file-name').textContent = file.name;
+        document.getElementById('transcribe-file-size').textContent = formatFileSize(file.size);
+        document.querySelector('#transcribe-upload-zone .upload-zone-content').style.display = 'none';
+        document.getElementById('transcribe-file-info').style.display = 'flex';
+        submitBtn.disabled = false;
+    }
+
+    function clearFile() {
+        fileInput.value = '';
+        zone.classList.remove('has-file');
+        document.querySelector('#transcribe-upload-zone .upload-zone-content').style.display = 'flex';
+        document.getElementById('transcribe-file-info').style.display = 'none';
+        submitBtn.disabled = true;
+    }
+
+    // Form submit
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        if (!fileInput.files.length) {
+            toast.error('Please select a file');
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner"></span> Starting...';
+
+        try {
+            const response = await fetch('/api/transcribe/jobs', {
+                method: 'POST',
+                body: new FormData(form)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || 'Failed to create job');
+            }
+
+            toast.success('Transcription job created');
+            window.location.href = `/transcribe?job=${data.job_id}`;
+        } catch (error) {
+            toast.error(error.message || 'Failed to create job');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<span class="btn-text">Start Transcription</span><svg class="spinner" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-dashoffset="31.4"/></svg>';
+        }
+    });
+}
+</script>
+{% endblock %}

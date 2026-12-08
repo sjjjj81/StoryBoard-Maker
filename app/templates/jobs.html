@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% set active_page = 'jobs' %}
+{% set page_title = 'Recent Jobs' %}
+
+{% block content %}
+<div class="jobs-page">
+    <div class="jobs-header">
+        <h1>Recent Jobs</h1>
+        <div class="jobs-filters">
+            <select id="status-filter" class="input select" style="width: auto;">
+                <option value="">All Status</option>
+                <option value="queued">Queued</option>
+                <option value="running">Running</option>
+                <option value="completed">Completed</option>
+                <option value="failed">Failed</option>
+                <option value="cancelled">Cancelled</option>
+            </select>
+            <select id="type-filter" class="input select" style="width: auto;">
+                <option value="">All Types</option>
+                <option value="transcribe">Transcription</option>
+                <option value="extract">Frame Extraction</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table class="table" id="jobs-table">
+            <thead>
+                <tr>
+                    <th>Status</th>
+                    <th>Type</th>
+                    <th>File</th>
+                    <th>Created</th>
+                    <th>Duration</th>
+                    <th>Progress</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="jobs-tbody">
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">Loading jobs...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="pagination" id="jobs-pagination" style="display: none;">
+        <button class="btn btn-secondary btn-sm" id="prev-page" disabled>Previous</button>
+        <span class="pagination-info" id="pagination-info"></span>
+        <button class="btn btn-secondary btn-sm" id="next-page" disabled>Next</button>
+    </div>
+</div>
+
+<script>
+let currentPage = 1;
+let totalPages = 1;
+
+async function loadJobs(page = 1) {
+    currentPage = page;
+    const statusFilter = document.getElementById('status-filter')?.value || '';
+    const typeFilter = document.getElementById('type-filter')?.value || '';
+
+    const params = new URLSearchParams({ page: page, limit: 20 });
+    if (statusFilter) params.append('status', statusFilter);
+    if (typeFilter) params.append('type', typeFilter);
+
+    const tbody = document.getElementById('jobs-tbody');
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Loading jobs...</td></tr>';
+
+    try {
+        const response = await fetch(`/api/jobs?${params.toString()}`);
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || 'Failed to load jobs');
+        }
+
+        renderJobs(data.jobs || []);
+        updatePagination(data.pagination || { page: 1, total: 0, pages: 1 });
+    } catch (error) {
+        console.error('Failed to load jobs:', error);
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Failed to load jobs</td></tr>';
+    }
+}
+
+function renderJobs(jobs) {
+    const tbody = document.getElementById('jobs-tbody');
+    if (!jobs || jobs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No jobs found</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = jobs.map(job => `
+        <tr data-job-id="${job.job_id}">
+            <td><span class="badge badge-${job.status}">${job.status}</span></td>
+            <td>${job.job_type === 'transcribe' ? 'Transcription' : 'Frame Extraction'}</td>
+            <td>${job.input_filename || 'Unknown'}</td>
+            <td>${formatDate(job.created_at)}</td>
+            <td>${job.completed_at && job.started_at ? formatDuration(job.completed_at - job.started_at) : '-'}</td>
+            <td>
+                <div class="progress-bar-mini">
+                    <div class="progress-fill" style="width: ${job.progress}%"></div>
+                </div>
+                <span class="progress-text">${job.progress}%</span>
+            </td>
+            <td>${getActionButtons(job)}</td>
+        </tr>
+    `).join('');
+}
+
+function updatePagination(pagination) {
+    totalPages = pagination.pages || 1;
+    const total = pagination.total || 0;
+    const paginationEl = document.getElementById('jobs-pagination');
+    const infoEl = document.getElementById('pagination-info');
+    const prevBtn = document.getElementById('prev-page');
+    const nextBtn = document.getElementById('next-page');
+
+    if (total <= 20) {
+        paginationEl.style.display = 'none';
+        return;
+    }
+
+    paginationEl.style.display = 'flex';
+    infoEl.textContent = `Page ${currentPage} of ${totalPages} (${total} jobs)`;
+    prevBtn.disabled = currentPage <= 1;
+    nextBtn.disabled = currentPage >= totalPages;
+}
+
+function getActionButtons(job) {
+    if (job.status === 'completed') {
+        if (job.job_type === 'transcribe') {
+            return `<a href="/transcribe?job=${job.job_id}" class="btn btn-secondary btn-sm">View Results</a>`;
+        } else if (job.job_type === 'extract') {
+            return `<a href="/extract?job=${job.job_id}" class="btn btn-secondary btn-sm">View Gallery</a>`;
+        }
+    } else if (job.status === 'failed') {
+        return `<button class="btn btn-ghost btn-sm" onclick="retryJob('${job.job_id}')">Retry</button>`;
+    }
+    return '';
+}
+
+function formatDate(timestamp) {
+    if (!timestamp) return '-';
+    return new Date(timestamp * 1000).toLocaleString();
+}
+
+function formatDuration(seconds) {
+    if (!seconds || seconds < 0) return '-';
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = Math.floor(seconds % 60);
+    if (hours > 0) return `${hours}h ${minutes}m`;
+    if (minutes > 0) return `${minutes}m ${secs}s`;
+    return `${secs}s`;
+}
+
+function retryJob(jobId) {
+    toast.info('Retry functionality coming soon');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadJobs();
+
+    document.getElementById('status-filter')?.addEventListener('change', () => loadJobs(1));
+    document.getElementById('type-filter')?.addEventListener('change', () => loadJobs(1));
+
+    document.getElementById('prev-page')?.addEventListener('click', () => {
+        if (currentPage > 1) loadJobs(currentPage - 1);
+    });
+    document.getElementById('next-page')?.addEventListener('click', () => {
+        if (currentPage < totalPages) loadJobs(currentPage + 1);
+    });
+});
+</script>
+{% endblock %}

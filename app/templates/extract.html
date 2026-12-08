@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+{% set active_page = 'extract' %}
+{% set page_title = 'Frame Extractor' %}
+
+{% block content %}
+<div class="extract-page">
+    <div class="extract-layout">
+        <!-- Settings Panel -->
+        <aside class="extract-sidebar">
+            <div class="panel-card">
+                <div class="panel-header">
+                    <h2>Extraction Settings</h2>
+                </div>
+
+                <form id="extract-form" class="extract-form">
+                    <!-- File Upload -->
+                    <div class="form-group">
+                        <label class="label">Video File</label>
+                        <div id="extract-upload-zone" class="upload-zone">
+                            <div class="upload-zone-content">
+                                <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <rect x="2" y="2" width="20" height="20" rx="2.18"/>
+                                    <path d="M7 12h10"/>
+                                    <path d="M12 7v10"/>
+                                </svg>
+                                <p class="upload-zone-text">Drag & drop video file here</p>
+                                <p class="upload-zone-hint">or click to browse</p>
+                            </div>
+                            <input type="file" id="extract-file-input" name="file" class="upload-zone-input" accept=".mp4,.mkv,.mov,.avi,.webm" hidden>
+                            <div id="extract-file-info" class="upload-file-info" style="display: none;">
+                                <span class="upload-file-name" id="extract-file-name"></span>
+                                <span class="upload-file-size" id="extract-file-size"></span>
+                                <button type="button" class="upload-remove" id="extract-remove-file" aria-label="Remove file">
+                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interval Setting -->
+                    <div class="form-group">
+                        <label class="label">Extraction Interval (seconds)</label>
+                        <input type="number" id="extract-interval" class="input" name="interval" value="5" min="1" step="1">
+                        <p class="form-hint">Extract one frame every N seconds. Minimum: 1 second.</p>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" id="extract-submit" class="btn btn-primary btn-lg w-full" disabled>
+                        <span class="btn-text">Start Extraction</span>
+                        <svg class="spinner" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+                            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-dashoffset="31.4"/>
+                        </svg>
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="extract-main">
+            <!-- Progress Section -->
+            <div id="extract-progress" class="progress-panel" style="display: none;">
+                <div class="progress-header">
+                    <h3>Extracting Frames</h3>
+                    <div class="job-status">
+                        <span id="extract-job-status-badge" class="badge badge-queued">Queued</span>
+                    </div>
+                </div>
+
+                <div class="progress-bar-container">
+                    <div class="progress-bar">
+                        <div id="extract-progress-fill" class="progress-fill"></div>
+                    </div>
+                    <div class="progress-info">
+                        <span id="extract-progress-text">0%</span>
+                        <span id="extract-stage" class="progress-stage">Queued</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gallery Results -->
+            <div id="extract-gallery" class="gallery-panel" style="display: none;">
+                <div class="gallery-header">
+                    <div class="gallery-header-left">
+                        <h2>Extracted Frames</div>
+                        <span id="extract-frame-count" class="frame-count"></span>
+                    </div>
+                    <div class="gallery-header-right">
+                        <button type="button" class="btn btn-danger" id="extract-delete-btn" onclick="deleteExtractOutputs()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2h2"></path>
+                            </svg>
+                            <span>Delete Frames</span>
+                        </button>
+                    </div>
+                    <div class="gallery-meta">
+                        <span class="meta-item"><strong>Interval:</strong> <span id="gallery-interval">5s</span></div>
+                        <div class="meta-item"><strong>Resolution:</strong> <span id="gallery-resolution">-</span></div>
+                        <div class="meta-item"><strong>Duration:</strong> <span id="gallery-duration">-</span></div>
+                    </div>
+                </div>
+
+                <div class="gallery-grid" id="extract-gallery-grid">
+                    <!-- Frames rendered by JS -->
+                </div>
+
+                <!-- Pagination/Load more if needed -->
+                <div class="gallery-footer" id="gallery-footer" style="display: none;">
+                    <button class="btn btn-secondary" id="load-more-frames">Load More</button>
+                </div>
+            </div>
+
+            <!-- Error State -->
+            <div id="extract-error" class="error-panel" style="display: none;">
+                <div class="card" style="border-color: var(--color-error);">
+                    <div class="card-header">
+                        <h3 class="card-title" style="color: var(--color-error);">Extraction Failed</h3>
+                    </div>
+                    <div class="p-4">
+                        <p id="extract-error-message" style="color: var(--color-error);"></p>
+                        <button class="btn btn-primary mt-3" onclick="window.location.reload()">Try Again</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Initial Upload State -->
+            <div id="extract-initial" class="initial-state">
+                <div class="initial-icon">
+                    <svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <rect x="2" y="2" width="20" height="20" rx="2.18"/>
+                        <path d="M7 12h10"/>
+                        <path d="M12 7v10"/>
+                    </svg>
+                </div>
+                <h2>Extract Video Frames</h2>
+                <p class="text-muted">Upload a local video file to extract JPG frames at regular intervals.</p>
+                <ul class="feature-list">
+                    <li>Supports MP4, MKV, MOV, AVI, WebM</li>
+                    <li>Configurable extraction interval (default 5 seconds)</li>
+                    <li>Preserves original video resolution</li>
+                    <li>Timestamped JPG output with gallery view</li>
+                </ul>
+                <p class="text-muted" style="margin-top: var(--space-4); font-size: var(--font-size-sm);">Maximum file size: 2 GB</p>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+function deleteExtractOutputs() {
+    if (!window.currentJobId) {
+        toast.error('No active job');
+        return;
+    }
+
+    if (!confirm('Are you sure you want to delete all extracted frames for this job? This cannot be undone.')) {
+        return;
+    }
+
+    const deleteBtn = document.getElementById('extract-delete-btn');
+    const originalText = deleteBtn.innerHTML;
+    deleteBtn.disabled = true;
+    deleteBtn.innerHTML = '<span class="spinner"></span> Deleting...';
+
+    fetch(`/api/delete/extract/${window.currentJobId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (!response.ok) {
+            throw new Error(data.error || 'Failed to delete frames');
+        }
+        toast.success('Extracted frames deleted successfully');
+        document.getElementById('extract-gallery').style.display = 'none';
+        document.querySelector('.initial-state').style.display = 'block';
+        window.currentJobId = null;
+    })
+    .catch(error => {
+        toast.error(error.message || 'Failed to delete frames');
+    })
+    .finally(() => {
+        deleteBtn.disabled = false;
+        deleteBtn.innerHTML = originalText;
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initExtractPage();
+});
+
+function initExtractPage() {
+    const zone = document.getElementById('extract-upload-zone');
+    const fileInput = document.getElementById('extract-file-input');
+    const submitBtn = document.getElementById('extract-submit');
+    const form = document.getElementById('extract-form');
+
+    // Click to open file dialog
+    zone.addEventListener('click', (e) => {
+        if (e.target === zone || e.target.closest('.upload-zone-content')) {
+            fileInput.click();
+        }
+    });
+
+    // Drag and drop
+    ['dragenter', 'dragover'].forEach(event => {
+        zone.addEventListener(event, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            zone.classList.add('drag-over');
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(event => {
+        zone.addEventListener(event, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            zone.classList.remove('drag-over');
+        });
+    });
+
+    zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.classList.remove('drag-over');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            handleFile(files[0]);
+        }
+    });
+
+    // File input change
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            handleFile(e.target.files[0]);
+        }
+    });
+
+    // Remove button
+    document.getElementById('extract-remove-file').addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        clearFile();
+    });
+
+    function handleFile(file) {
+        const allowedExtensions = ['.mp4', '.mkv', '.mov', '.avi', '.webm'];
+        const ext = '.' + file.name.split('.').pop().toLowerCase();
+        if (!allowedExtensions.includes(ext)) {
+            toast.error('Unsupported video format. Allowed: mp4, mkv, mov, avi, webm');
+            return;
+        }
+
+        const maxSize = 2 * 1024 * 1024 * 1024;
+        if (file.size > maxSize) {
+            toast.error('File size exceeds 2 GB limit');
+            return;
+        }
+
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        fileInput.files = dt.files;
+
+        zone.classList.add('has-file');
+        document.getElementById('extract-file-name').textContent = file.name;
+        document.getElementById('extract-file-size').textContent = formatFileSize(file.size);
+        document.querySelector('#extract-upload-zone .upload-zone-content').style.display = 'none';
+        document.getElementById('extract-file-info').style.display = 'flex';
+        submitBtn.disabled = false;
+    }
+
+    function clearFile() {
+        fileInput.value = '';
+        zone.classList.remove('has-file');
+        document.querySelector('#extract-upload-zone .upload-zone-content').style.display = 'flex';
+        document.getElementById('extract-file-info').style.display = 'none';
+        submitBtn.disabled = true;
+    }
+
+    // Form submit
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        if (!fileInput.files.length) {
+            toast.error('Please select a video file');
+            return;
+        }
+
+        const interval = parseFloat(document.getElementById('extract-interval').value);
+        if (isNaN(interval) || interval < 1) {
+            toast.error('Interval must be a number >= 1');
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner"></span> Starting...';
+
+        try {
+            const response = await fetch('/api/extract/jobs', {
+                method: 'POST',
+                body: new FormData(form)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || 'Failed to create job');
+            }
+
+            toast.success('Frame extraction job created');
+            window.location.href = `/extract?job=${data.job_id}`;
+        } catch (error) {
+            toast.error(error.message || 'Failed to create job');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<span class="btn-text">Start Extraction</span><svg class="spinner" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-dashoffset="31.4"/></svg>';
+        }
+    });
+}
+</script>
+{% endblock %}
